@@ -1202,3 +1202,34 @@ body {
     border-radius: 3px;
     letter-spacing: 0.5px;
 }
+/* الكلاس الأساسي لكارت المنتج المخلص */
+.product-card.sold-out {
+  position: relative;
+  overflow: hidden;
+  pointer-events: none; /* بيمنع الضغط على الكارت أو زر الشراء */
+}
+
+/* طبقة البلور الغامقة فوق الصورة */
+.product-card.sold-out .product-image {
+  filter: blur(4px) brightness(0.45); /* 4px بلور و 0.45 تغميق */
+  transform: scale(1.05); /* تكبير بسيط عشان أطراف البلور متعملش حواف بيضاء */
+  transition: all 0.3s ease;
+}
+
+/* كلمة SOLD OUT اللي في النص */
+.sold-out-badge {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 10; /* عشان تفضل فوق البلور واضحة جداً */
+  background: rgba(0, 0, 0, 0.75);
+  color: #ffffff;
+  padding: 8px 18px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  font-weight: 700;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  font-size: 13px;
+  backdrop-filter: blur(4px);
+}
