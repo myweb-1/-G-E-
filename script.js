@@ -10,8 +10,98 @@ let selectedBundleType = 'single';
 const BOT_TOKEN = "9259879377:AAG01WR9kKSD5XUKLvAUgm2QmiXJmqJrtzg"; 
 const CHAT_ID = "8997470767";
 
+const SIZE_GUIDES = {
+    compression: {
+        title: "📐 Compression Size Chart:",
+        svg: `
+            <svg viewBox="0 0 64 64">
+                <path d="M22 12 L42 12 L52 22 L46 28 L42 24 L42 52 L22 52 L22 24 L18 28 L12 22 Z" />
+                <line x1="22" y1="30" x2="42" y2="30" stroke="#ff4444" stroke-dasharray="2 2" />
+            </svg>
+        `,
+        headers: ["Size", "Weight Range", "Height Range"],
+        rows: [
+            ["M", "55 - 68 kg", "160 - 172 cm"],
+            ["L", "69 - 78 kg", "170 - 178 cm"],
+            ["XL", "79 - 88 kg", "170 - 178 cm"],
+            ["XXL", "89 - 100 kg", "180 - 192 cm"]
+        ]
+    },
+    hoodie: {
+        title: "🧥 Box Fit Hoodie (Round & Zip-Up) Chart:",
+        svg: `
+            <svg viewBox="0 0 64 64">
+                <path d="M25 11 Q32 17 39 11 L53 21 L47 30 L42 25 L42 53 L22 53 L22 25 L17 30 L11 21 Z" />
+                <line x1="22" y1="28" x2="42" y2="28" stroke="#ff4444" stroke-dasharray="2 2" />
+                <line x1="32" y1="14" x2="32" y2="53" stroke="#888" stroke-dasharray="2 2" />
+            </svg>
+        `,
+        headers: ["Size", "Chest / Len", "W / H"],
+        rows: [
+            ["M", "58 / 66 cm", "55-68kg | 160-172cm"],
+            ["L", "61 / 69 cm", "69-78kg | 170-178cm"],
+            ["XL", "64 / 72 cm", "79-88kg | 170-178cm"],
+            ["XXL", "67 / 75 cm", "89-100kg | 180-192cm"]
+        ]
+    },
+    pants: {
+        title: "👖 Balloon Fit Pants Chart:",
+        svg: `
+            <svg viewBox="0 0 64 64">
+                <rect x="18" y="10" width="28" height="6" rx="2" />
+                <path d="M19 16 L15 54 L28 54 L32 30 L36 54 L49 54 L45 16 Z" />
+                <line x1="17" y1="27" x2="30" y2="27" stroke="#ff4444" stroke-dasharray="2 2" />
+            </svg>
+        `,
+        headers: ["Size", "Waist / Thigh", "Len / W-H"],
+        rows: [
+            ["M", "34-44 / 34cm", "100cm | 55-68kg"],
+            ["L", "36-47 / 36cm", "103cm | 69-78kg"],
+            ["XL", "38-50 / 38cm", "106cm | 79-88kg"],
+            ["XXL", "41-54 / 40cm", "109cm | 89-100kg"]
+        ]
+    }
+};
+
+function getProductSizeGuideType(productName = "") {
+    const lower = productName.toLowerCase();
+    if (lower.includes("pants") || lower.includes("balloon") || lower.includes("baggy")) {
+        return "pants";
+    }
+    if (lower.includes("hoodie") || lower.includes("zip") || lower.includes("round") || lower.includes("suit")) {
+        return "hoodie";
+    }
+    return "compression";
+}
+
+function renderSizeGuideForProduct(productName) {
+    const guideType = getProductSizeGuideType(productName);
+    const guide = SIZE_GUIDES[guideType] || SIZE_GUIDES.compression;
+
+    const titleEl = document.getElementById("sizeGuideTitle");
+    const sketchEl = document.getElementById("sizeGuideSketch");
+    const wrapperEl = document.getElementById("sizeGuideTableWrapper");
+
+    if (titleEl) titleEl.innerText = guide.title;
+    if (sketchEl) sketchEl.innerHTML = guide.svg;
+    if (wrapperEl) {
+        const headHtml = guide.headers.map(h => `<th>${h}</th>`).join("");
+        const bodyHtml = guide.rows
+            .map(row => `<tr><td><strong>${row[0]}</strong></td><td>${row[1]}</td><td>${row[2]}</td></tr>`)
+            .join("");
+
+        wrapperEl.innerHTML = `
+            <table class="size-guide-table">
+                <thead><tr>${headHtml}</tr></thead>
+                <tbody>${bodyHtml}</tbody>
+            </table>
+        `;
+    }
+}
+
 document.addEventListener("DOMContentLoaded", () => {
     initStars();
+    renderSizeGuideForProduct("compression");
 });
 
 function startHiddenAudio() {
@@ -210,6 +300,8 @@ function openProductModal(event, id, name, price, img1, img2) {
     modalImagesArray = [img1, img2];
     currentImageIndex = 0;
 
+    renderSizeGuideForProduct(name);
+
     document.getElementById('modalProductTitle').innerText = name;
     document.getElementById('modalProductPrice').innerText = price + " EGP";
     document.getElementById('modalMainImage').src = img1;
@@ -268,7 +360,6 @@ function openCheckoutForm() {
     document.getElementById('checkoutOverlay').classList.add('active');
 }
 
-// دالة إرسال الطلب بعد التعديل لتجنب أخطاء تليجرام وإظهار البيانات بوضوح تام
 function sendOrder(event) {
     event.preventDefault();
     const form = document.getElementById('orderForm');
@@ -285,7 +376,6 @@ function sendOrder(event) {
     
     document.getElementById('orderedProductsDetails').value = cart.map(i => `${i.name} (${i.size})`).join(', ') + ` | الإجمالي شامل الشحن: ${totalWithShipping} EGP`;
 
-    // رسالة نصية عادية بدون Markdown معقد لضمان ظهور كل البيانات بدون استثناء
     const telegramMessage = 
 `أوردر جديد لبراند الملابس!
 -----------------------
@@ -302,7 +392,6 @@ ${itemsDetails}
 المبلغ الإجمالي: ${totalWithShipping} EGP
 الوقت: ${new Date().toLocaleString('ar-EG')}`;
 
-    // إرسال الإشعار لـ Telegram Bot (بدون parse_mode لتجنب أي تعارض)
     fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -312,7 +401,6 @@ ${itemsDetails}
         })
     }).catch(err => console.log("Telegram Error:", err));
 
-    // إرسال الطلب لـ Formspree
     fetch(form.action, {
         method: 'POST',
         body: new FormData(form),
