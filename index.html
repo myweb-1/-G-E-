@@ -113,7 +113,7 @@
     <section class="collection-section">
         <h2 class="collection-title">THE HOODIE DROP</h2>
         <div class="products-grid">
-           <div class="product-card"  onclick="openProductModal(event, 5, 'zip-upBoxy Fit', 700, 'prod5-front.jpg', 'prod5-back.jpg')">
+            <div class="product-card" onclick="openProductModal(event, 5, 'zip-upBoxy Fit', 700, 'prod5-front.jpg', 'prod5-back.jpg')">
                 <div class="product-img-box">
                     <img src="prod5-front.jpg" alt="zip-upBoxy Fit" class="img-front">
                     <img src="prod5-back.jpg" alt="zip-upBoxy Fit" class="img-back">
@@ -121,6 +121,17 @@
                 <div class="product-details">
                     <div class="product-card-title">zip-upBoxy Fit</div>
                     <div class="product-price">EGP 700 <span>EGP 1050</span></div>
+                </div>
+            </div>
+
+            <div class="product-card" onclick="openProductModal(event, 9, 'Round Box Fit Hoodie', 650, 'prod6-front.jpg', 'prod6-back.jpg')">
+                <div class="product-img-box">
+                    <img src="prod6-front.jpg" alt="Round Box Fit Hoodie" class="img-front">
+                    <img src="prod6-back.jpg" alt="Round Box Fit Hoodie" class="img-back">
+                </div>
+                <div class="product-details">
+                    <div class="product-card-title">Round Box Fit Hoodie</div>
+                    <div class="product-price">EGP 650 <span>EGP 950</span></div>
                 </div>
             </div>
 
@@ -166,7 +177,7 @@
     <section class="collection-section">
         <h2 class="collection-title">THE PANTS DROP</h2>
         <div class="products-grid">
-             <div class="product-card" onclick="openProductModal(event, 11, 'Balloon Fit Pants', 600, 'pants1-LightGrey.jpg', 'pants1back-LightGrey.jpg')">
+            <div class="product-card" onclick="openProductModal(event, 11, 'Balloon Fit Pants', 600, 'pants1-LightGrey.jpg', 'pants1back-LightGrey.jpg')">
                 <div class="product-img-box">
                     <img src="pants1-LightGrey.jpg" alt="Balloon Fit Pants" class="img-front">
                     <img src="pants1back-LightGrey.jpg" alt="Balloon Fit Pants" class="img-back">
@@ -191,11 +202,11 @@
         </div>
     </section>
 
-        <!-- 1. COMPRESSION DROP SECTION -->
+    <!-- 1. COMPRESSION DROP SECTION -->
     <section class="collection-section" id="collectionStart">
         <h2 class="collection-title">THE COMPRESSION DROP</h2>
         <div class="products-grid">
-            <div class="product-card Restock-ing"  onclick="openProductModal(event, 1, 'Anger COMPRESSION DROP 01', 350, 'prod1-front.jpg', 'prod1-back.jpg')">
+            <div class="product-card Restock-ing" onclick="openProductModal(event, 1, 'Anger COMPRESSION DROP 01', 350, 'prod1-front.jpg', 'prod1-back.jpg')">
                 <span class="Restock-ing-badge">RESTOCKING</span>
                 <div class="product-img-box">
                     <img src="prod1-front.jpg" alt="Anger" class="img-front">
@@ -231,9 +242,9 @@
                 </div>
             </div>
             
-           <div class="product-card Restock-ing" onclick="openProductModal(event, 4, 'BAT MAN COMPRESSION DROP 04', 350, 'prod4-front.jpg', 'prod4-back.png')">
-               <span class="Restock-ing-badge">RESTOCKING</span>
-               <div class="product-img-box">
+            <div class="product-card Restock-ing" onclick="openProductModal(event, 4, 'BAT MAN COMPRESSION DROP 04', 350, 'prod4-front.jpg', 'prod4-back.png')">
+                <span class="Restock-ing-badge">RESTOCKING</span>
+                <div class="product-img-box">
                     <img src="prod4-front.jpg" alt="Anger" class="img-front">
                     <img src="prod4-back.png" alt="Anger" class="img-back">
                 </div>
@@ -275,7 +286,7 @@
                 <div class="ticker-slide"><img src="suit-8.jpg" alt="Anger Lookbook 8" loading="lazy"></div>
                 <div class="ticker-slide"><img src="suit-9.jpg" alt="Anger Lookbook 9" loading="lazy"></div>
                 <div class="ticker-slide"><img src="suit-10.jpg" alt="Anger Lookbook 10" loading="lazy"></div>
-               </div>
+            </div>
         </div>
     </section>
 
@@ -476,22 +487,11 @@
                     </div>
 
                     <div class="size-guide-container">
-                        <div class="size-guide-title">📐 Approximate Size Chart:</div>
-                        <table class="size-guide-table">
-                            <thead>
-                                <tr>
-                                    <th>Size</th>
-                                    <th>Weight Range</th>
-                                    <th>Height Range</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr><td><strong>M</strong></td><td>55 - 68 kg</td><td>160 - 172 cm</td></tr>
-                                <tr><td><strong>L</strong></td><td>69 - 78 kg</td><td>170 - 178 cm</td></tr>
-                                <tr><td><strong>XL</strong></td><td>79 - 88 kg</td><td>170 - 178 cm</td></tr>
-                                <tr><td><strong>XXL</strong></td><td>89 - 100 kg</td><td>180 - 192 cm</td></tr>
-                            </tbody>
-                        </table>
+                        <div class="size-guide-header">
+                            <div id="sizeGuideTitle" class="size-guide-title">📐 Approximate Size Chart:</div>
+                            <div id="sizeGuideSketch" class="size-guide-sketch" aria-hidden="true"></div>
+                        </div>
+                        <div id="sizeGuideTableWrapper"></div>
                     </div>
 
                     <div class="modal-action-buttons">
