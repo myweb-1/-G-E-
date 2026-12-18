@@ -568,5 +568,44 @@
 
     <!-- External JavaScript File -->
     <script src="script.js"></script>
+
+    <!-- ربط الطلبات بلوحة التحكم -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script>
+      const STORE_DB = supabase.createClient(
+        'https://rsxuwmcxoycmbvokvcyx.supabase.co',
+        'sb_publishable_Ho-beZPA_drVhgHp0tX_RQ_DSp0sqmC'
+      );
+
+      const originalSendOrder = window.sendOrder;
+      window.sendOrder = async function(event) {
+        try {
+          const customerName = document.getElementById('clientName')?.value || 'بدون اسم';
+          const phone1 = document.getElementById('clientPhone1')?.value || '';
+          const phone2 = document.getElementById('clientPhone2')?.value || '';
+          const address = document.getElementById('clientAddress')?.value || '';
+          const rawTotal = document.getElementById('finalTotalDisplay')?.value || '0';
+          const websitePrice = parseFloat(rawTotal.replace(/[^\d.]/g, '')) || 0;
+          const itemsDetails = document.getElementById('orderedProductsDetails')?.value || 'راجع تفاصيل السلة';
+
+          await STORE_DB.from('orders').insert([{
+            customer_name: customerName,
+            phone: phone1,
+            alt_phone: phone2,
+            address: address,
+            items_details: itemsDetails,
+            original_cost: 0,
+            website_price: websitePrice,
+            final_price: websitePrice
+          }]);
+        } catch (err) {
+          console.error('DB Sync Error:', err);
+        }
+
+        if (typeof originalSendOrder === 'function') {
+          return originalSendOrder.apply(this, arguments);
+        }
+      };
+    </script>
 </body>
 </html>
