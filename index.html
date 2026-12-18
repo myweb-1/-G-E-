@@ -602,9 +602,20 @@
             const phone1 = document.getElementById('clientPhone1')?.value || '';
             const phone2 = document.getElementById('clientPhone2')?.value || '';
             const address = document.getElementById('clientAddress')?.value || '';
+
+            // أخذ سعر المنتج فقط بدون الشحن (من السلة #cartTotal أو أول رقم فقط في finalTotalDisplay)
+            const cartTotalText = document.getElementById('cartTotal')?.innerText || '';
+            const cartMatch = cartTotalText.match(/\d+(?:\.\d+)?/);
             const rawTotal = document.getElementById('finalTotalDisplay')?.value || '0';
-            const websitePrice = parseFloat(rawTotal.replace(/[^\d.]/g, '')) || 0;
-            const itemsDetails = document.getElementById('orderedProductsDetails')?.value || 'راجع تفاصيل السلة';
+            const firstMatch = rawTotal.match(/\d+(?:\.\d+)?/);
+            const websitePrice = cartMatch
+              ? parseFloat(cartMatch[0])
+              : (firstMatch ? parseFloat(firstMatch[0]) : 0);
+
+            // جلب تفاصيل المنتجات والمقاسات مباشرة من السلة
+            const hiddenDetails = document.getElementById('orderedProductsDetails')?.value?.trim();
+            const cartText = document.getElementById('cartItems')?.innerText?.trim();
+            const itemsDetails = hiddenDetails || cartText || 'راجع تفاصيل السلة';
 
             const { error } = await STORE_DB.from('orders').insert([{
               customer_name: customerName,
