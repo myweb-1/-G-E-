@@ -603,7 +603,7 @@
             const phone2 = document.getElementById('clientPhone2')?.value || '';
             const address = document.getElementById('clientAddress')?.value || '';
 
-            // أخذ سعر المنتج فقط بدون الشحن (من السلة #cartTotal أو أول رقم فقط في finalTotalDisplay)
+            // سعر المنتج فقط بدون الشحن
             const cartTotalText = document.getElementById('cartTotal')?.innerText || '';
             const cartMatch = cartTotalText.match(/\d+(?:\.\d+)?/);
             const rawTotal = document.getElementById('finalTotalDisplay')?.value || '0';
@@ -612,7 +612,11 @@
               ? parseFloat(cartMatch[0])
               : (firstMatch ? parseFloat(firstMatch[0]) : 0);
 
-            // جلب تفاصيل المنتجات والمقاسات مباشرة من السلة
+            const finalDisplayEl = document.getElementById('finalTotalDisplay');
+            if (finalDisplayEl) {
+              finalDisplayEl.value = `${websitePrice} EGP`;
+            }
+
             const hiddenDetails = document.getElementById('orderedProductsDetails')?.value?.trim();
             const cartText = document.getElementById('cartItems')?.innerText?.trim();
             const itemsDetails = hiddenDetails || cartText || 'راجع تفاصيل السلة';
@@ -624,6 +628,7 @@
               address: address,
               items_details: itemsDetails,
               original_cost: 0,
+              shipping_fee: 0,
               website_price: websitePrice,
               final_price: websitePrice
             }]);
