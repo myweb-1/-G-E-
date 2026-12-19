@@ -350,12 +350,10 @@ function updateCartUI() {
 function openCheckoutForm() {
     if (cart.length === 0) { alert("السلة فارغة!"); return; }
     const productsCost = cart.reduce((sum, item) => sum + (item.price * item.qty), 0);
-    const shippingCost = 80;
-    const finalTotal = productsCost + shippingCost;
 
     const priceDisplay = document.getElementById('finalTotalDisplay');
     if (priceDisplay) {
-        priceDisplay.value = `${productsCost} + 80 (شحن) = ${finalTotal} EGP`;
+        priceDisplay.value = `${productsCost} EGP`;
     }
     document.getElementById('checkoutOverlay').classList.add('active');
 }
@@ -370,11 +368,10 @@ function sendOrder(event) {
     const clientAddress = document.getElementById('clientAddress').value || "غير محدد";
 
     const productsCost = cart.reduce((sum, item) => sum + (item.price * item.qty), 0);
-    const totalWithShipping = productsCost + 80;
     
     let itemsDetails = cart.map(i => `- ${i.name} (مقاس: ${i.size}) | السعر: ${i.price} EGP`).join('\n');
     
-    document.getElementById('orderedProductsDetails').value = cart.map(i => `${i.name} (${i.size})`).join(', ') + ` | الإجمالي شامل الشحن: ${totalWithShipping} EGP`;
+    document.getElementById('orderedProductsDetails').value = cart.map(i => `${i.name} (${i.size})`).join(', ') + ` | الإجمالي: ${productsCost} EGP`;
 
     const telegramMessage = 
 `أوردر جديد لبراند الملابس!
@@ -387,9 +384,7 @@ function sendOrder(event) {
 المنتجات:
 ${itemsDetails}
 -----------------------
-إجمالي المنتجات: ${productsCost} EGP
-الشحن: 80 EGP
-المبلغ الإجمالي: ${totalWithShipping} EGP
+المبلغ الإجمالي: ${productsCost} EGP
 الوقت: ${new Date().toLocaleString('ar-EG')}`;
 
     fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
