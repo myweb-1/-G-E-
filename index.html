@@ -612,6 +612,7 @@
               ? parseFloat(cartMatch[0])
               : (firstMatch ? parseFloat(firstMatch[0]) : 0);
 
+            // إزالة الشحن من خانة السعر قبل الإرسال للموقع/الإيميل أيضاً
             const finalDisplayEl = document.getElementById('finalTotalDisplay');
             if (finalDisplayEl) {
               finalDisplayEl.value = `${websitePrice} EGP`;
@@ -628,7 +629,6 @@
               address: address,
               items_details: itemsDetails,
               original_cost: 0,
-              shipping_fee: 0,
               website_price: websitePrice,
               final_price: websitePrice
             }]);
