@@ -570,7 +570,7 @@
     <!-- External JavaScript File -->
     <script src="script.js"></script>
 
-    <!-- ربط الطلبات بلوحة التحكم -->
+       <!-- ربط الطلبات والمخزون بلوحة التحكم -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script>
       const STORE_DB = supabase.createClient(
@@ -578,18 +578,99 @@
         'sb_publishable_Ho-beZPA_drVhgHp0tX_RQ_DSp0sqmC'
       );
 
+      // تحديث شارات RESTOCKING / SOLD OUT تلقائياً من قاعدة البيانات
+      async function syncWebsiteBadgesFromInventory() {
+        try {
+          const { data: items, error } = await STORE_DB.from('inventory').select('*');
+          if (error || !items) return;
+
+          const invMap = {};
+          items.forEach(item => { invMap[item.product_id] = item; });
+
+          document.querySelectorAll('.product-card').forEach(card => {
+            const onclickAttr = card.getAttribute('onclick') || '';
+            const idMatch = onclickAttr.match(/openProductModal\([^,]+,\s*(\d+)/);
+            if (!idMatch) return;
+            const pid = parseInt(idMatch[1], 10);
+            const inv = invMap[pid];
+            if (!inv) return;
+
+            const totalStock = (inv.size_m || 0) + (inv.size_l || 0) + (inv.size_xl || 0) + (inv.size_xxl || 0);
+
+            card.classList.remove('Restock-ing', 'sold-out');
+            card.querySelectorAll('.Restock-ing-badge, .sold-out-badge').forEach(b => b.remove());
+
+            if (totalStock <= 0) {
+              const badge = document.createElement('span');
+              if (inv.restock_planned) {
+                card.classList.add('Restock-ing');
+                badge.className = 'Restock-ing-badge';
+                badge.textContent = 'RESTOCKING';
+              } else {
+                card.classList.add('sold-out');
+                badge.className = 'sold-out-badge';
+                badge.textContent = 'SOLD OUT';
+              }
+              card.insertBefore(badge, card.firstChild);
+            }
+          });
+        } catch (err) {
+          console.error('Inventory sync error:', err);
+        }
+      }
+
+      // خصم القطع المطلوبة بالمقاسات تلقائياً من جدول inventory
+      async function deductOrderedStock(detailsText) {
+        if (!detailsText) return;
+        const knownIds = [
+          { id: 5, name: 'zip-upBoxy Fit' },
+          { id: 19, name: 'Round Box Fit' },
+          { id: 6, name: 'Boxy Fit Hoodie' },
+          { id: 11, name: 'Balloon Fit Pants' },
+          { id: 1, name: 'Anger COMPRESSION DROP 01' },
+          { id: 2, name: 'Anger COMPRESSION DROP 02' },
+          { id: 3, name: 'BAT MAN COMPRESSION DROP 03' },
+          { id: 4, name: 'BAT MAN COMPRESSION DROP 04' },
+          { id: 7, name: 'Anger suit' }
+        ];
+
+        const lines = detailsText.split(/\n|,|\|/);
+        for (const line of lines) {
+          const matchedProd = knownIds.find(p => line.toLowerCase().includes(p.name.toLowerCase()));
+          if (!matchedProd) continue;
+
+          const sizeMatch = line.match(/\b(XXL|XL|L|M)\b/i);
+          const qtyMatch = line.match(/(?:x|×|qty[:\s]*)\s*(\d+)/i);
+          const size = sizeMatch ? sizeMatch[1].toUpperCase() : 'M';
+          const qty = qtyMatch ? (parseInt(qtyMatch[1], 10) || 1) : 1;
+
+          await STORE_DB.rpc('decrement_stock', { p_id: matchedProd.id, p_size: size, p_qty: qty });
+        }
+      }
+
       document.addEventListener('DOMContentLoaded', () => {
+        syncWebsiteBadgesFromInventory();
+
         const orderForm = document.getElementById('orderForm');
         if (!orderForm) return;
 
+        let isSubmittingToDb = false;
+
         orderForm.addEventListener('submit', async function(e) {
-          if (orderForm.dataset.dbSaved === 'true') {
-            orderForm.dataset.dbSaved = 'false';
+          if (orderForm.dataset.allowNativeSubmit === 'true') {
+            orderForm.dataset.allowNativeSubmit = 'false';
+            return;
+          }
+
+          if (isSubmittingToDb) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
             return;
           }
 
           e.preventDefault();
           e.stopImmediatePropagation();
+          isSubmittingToDb = true;
 
           const submitBtn = orderForm.querySelector('.submit-order-btn');
           const oldText = submitBtn ? submitBtn.innerText : 'Submit Order';
@@ -613,7 +694,6 @@
               ? parseFloat(cartMatch[0])
               : (firstMatch ? parseFloat(firstMatch[0]) : 0);
 
-            // إزالة الشحن من خانة السعر قبل الإرسال للموقع/الإيميل أيضاً
             const finalDisplayEl = document.getElementById('finalTotalDisplay');
             if (finalDisplayEl) {
               finalDisplayEl.value = `${websitePrice} EGP`;
@@ -637,20 +717,24 @@
             if (error) {
               console.error('Supabase Insert Error:', error);
               alert('خطأ في تسجيل الطلب: ' + error.message);
+            } else {
+              await deductOrderedStock(itemsDetails);
+              syncWebsiteBadgesFromInventory();
             }
           } catch (err) {
             console.error('DB Sync Error:', err);
+          } finally {
+            isSubmittingToDb = false;
+            if (submitBtn) {
+              submitBtn.disabled = false;
+              submitBtn.innerText = oldText;
+            }
           }
 
-          if (submitBtn) {
-            submitBtn.disabled = false;
-            submitBtn.innerText = oldText;
-          }
-
-          orderForm.dataset.dbSaved = 'true';
           if (typeof window.sendOrder === 'function') {
             window.sendOrder(e);
           } else {
+            orderForm.dataset.allowNativeSubmit = 'true';
             orderForm.submit();
           }
         }, true);
