@@ -570,7 +570,7 @@
     <!-- External JavaScript File -->
     <script src="script.js"></script>
 
-       <!-- ربط الطلبات والمخزون بلوحة التحكم -->
+         <!-- ربط الطلبات والمخزون وقفل المقاسات المنتهية تلقائياً -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script>
       const STORE_DB = supabase.createClient(
@@ -578,21 +578,93 @@
         'sb_publishable_Ho-beZPA_drVhgHp0tX_RQ_DSp0sqmC'
       );
 
+      window.ANGER_INVENTORY = {};
+      window.CURRENT_OPEN_PID = null;
+
+      // قفل المقاسات اللي كميتها 0 جوا نافذة المنتج
+      function applySizeLocksForProduct(pid) {
+        const inv = window.ANGER_INVENTORY[pid];
+        if (!inv) return;
+
+        const sizeStock = {
+          'M': Number(inv.size_m) || 0,
+          'L': Number(inv.size_l) || 0,
+          'XL': Number(inv.size_xl) || 0,
+          'XXL': Number(inv.size_xxl) || 0
+        };
+
+        const buyBtn = document.getElementById('modalBuyNowBtn');
+        const addBtn = document.getElementById('modalAddToCartBtn');
+        let firstAvailable = null;
+
+        document.querySelectorAll('input[name="modal-size"]').forEach(radio => {
+          const val = radio.value.toUpperCase();
+          const label = radio.closest('label');
+          const qty = sizeStock[val] ?? 0;
+
+          if (qty <= 0) {
+            radio.disabled = true;
+            radio.checked = false;
+            if (label) {
+              label.style.opacity = '0.35';
+              label.style.pointerEvents = 'none';
+              label.style.textDecoration = 'line-through';
+            }
+          } else {
+            radio.disabled = false;
+            if (!firstAvailable) firstAvailable = radio;
+            if (label) {
+              label.style.opacity = '1';
+              label.style.pointerEvents = 'auto';
+              label.style.textDecoration = 'none';
+            }
+          }
+        });
+
+        // اختيار أول مقاس متاح تلقائياً لو المقاس الافتراضي خلص
+        if (firstAvailable) {
+          firstAvailable.checked = true;
+          if (buyBtn) {
+            buyBtn.disabled = false;
+            buyBtn.style.opacity = '1';
+            buyBtn.innerText = 'Buy It Now';
+          }
+          if (addBtn) {
+            addBtn.disabled = false;
+            addBtn.style.opacity = '1';
+            addBtn.innerText = 'Add To Cart';
+          }
+        } else {
+          // لو كل المقاسات 0 اقفل أزرار الشراء تماماً
+          const statusText = inv.restock_planned ? 'RESTOCKING' : 'SOLD OUT';
+          if (buyBtn) {
+            buyBtn.disabled = true;
+            buyBtn.style.opacity = '0.5';
+            buyBtn.innerText = statusText;
+          }
+          if (addBtn) {
+            addBtn.disabled = true;
+            addBtn.style.opacity = '0.5';
+            addBtn.innerText = statusText;
+          }
+        }
+      }
+
       // تحديث شارات RESTOCKING / SOLD OUT تلقائياً من قاعدة البيانات
       async function syncWebsiteBadgesFromInventory() {
         try {
           const { data: items, error } = await STORE_DB.from('inventory').select('*');
           if (error || !items) return;
 
-          const invMap = {};
-          items.forEach(item => { invMap[item.product_id] = item; });
+          window.ANGER_INVENTORY = {};
+          items.forEach(item => { window.ANGER_INVENTORY[item.product_id] = item; });
 
           document.querySelectorAll('.product-card').forEach(card => {
             const onclickAttr = card.getAttribute('onclick') || '';
             const idMatch = onclickAttr.match(/openProductModal\([^,]+,\s*(\d+)/);
             if (!idMatch) return;
             const pid = parseInt(idMatch[1], 10);
-            const inv = invMap[pid];
+            const inv = window.ANGER_INVENTORY[pid];
             if (!inv) return;
 
             const totalStock = (inv.size_m || 0) + (inv.size_l || 0) + (inv.size_xl || 0) + (inv.size_xxl || 0);
@@ -614,6 +686,10 @@
               card.insertBefore(badge, card.firstChild);
             }
           });
+
+          if (window.CURRENT_OPEN_PID) {
+            applySizeLocksForProduct(window.CURRENT_OPEN_PID);
+          }
         } catch (err) {
           console.error('Inventory sync error:', err);
         }
@@ -634,22 +710,40 @@
           { id: 7, name: 'Anger suit' }
         ];
 
-        const lines = detailsText.split(/\n|,|\|/);
-        for (const line of lines) {
+        const lines = detailsText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+        for (let i = 0; i < lines.length; i++) {
+          const line = lines[i];
           const matchedProd = knownIds.find(p => line.toLowerCase().includes(p.name.toLowerCase()));
           if (!matchedProd) continue;
 
-          const sizeMatch = line.match(/\b(XXL|XL|L|M)\b/i);
-          const qtyMatch = line.match(/(?:x|×|qty[:\s]*)\s*(\d+)/i);
+          // قراءة المقاس من نفس السطر أو السطر الذي يليه (مثل: المقاس: M | 600 EGP)
+          const combined = line + ' ' + (lines[i + 1] || '');
+          const sizeMatch = combined.match(/المقاس\s*[:\-]?\s*(XXL|XL|L|M)\b/i) || combined.match(/\b(XXL|XL|L|M)\b/i);
+          const qtyMatch = combined.match(/(?:x|×|qty[:\s]*)\s*(\d+)/i);
           const size = sizeMatch ? sizeMatch[1].toUpperCase() : 'M';
           const qty = qtyMatch ? (parseInt(qtyMatch[1], 10) || 1) : 1;
 
-          await STORE_DB.rpc('decrement_stock', { p_id: matchedProd.id, p_size: size, p_qty: qty });
+          const { error } = await STORE_DB.rpc('decrement_stock', { p_id: matchedProd.id, p_size: size, p_qty: qty });
+          if (error) {
+            console.error('Stock decrement error:', error);
+            alert('خطأ في خصم المخزون: ' + error.message);
+          }
         }
       }
 
       document.addEventListener('DOMContentLoaded', () => {
         syncWebsiteBadgesFromInventory();
+
+        // مراقبة فتح أي منتج لقفل المقاسات المنتهية فوراً
+        document.querySelectorAll('.product-card').forEach(card => {
+          card.addEventListener('click', () => {
+            const onclickAttr = card.getAttribute('onclick') || '';
+            const idMatch = onclickAttr.match(/openProductModal\([^,]+,\s*(\d+)/);
+            if (!idMatch) return;
+            window.CURRENT_OPEN_PID = parseInt(idMatch[1], 10);
+            setTimeout(() => applySizeLocksForProduct(window.CURRENT_OPEN_PID), 50);
+          }, true);
+        });
 
         const orderForm = document.getElementById('orderForm');
         if (!orderForm) return;
@@ -685,7 +779,6 @@
             const phone2 = document.getElementById('clientPhone2')?.value || '';
             const address = document.getElementById('clientAddress')?.value || '';
 
-            // سعر المنتج فقط بدون الشحن
             const cartTotalText = document.getElementById('cartTotal')?.innerText || '';
             const cartMatch = cartTotalText.match(/\d+(?:\.\d+)?/);
             const rawTotal = document.getElementById('finalTotalDisplay')?.value || '0';
@@ -719,7 +812,7 @@
               alert('خطأ في تسجيل الطلب: ' + error.message);
             } else {
               await deductOrderedStock(itemsDetails);
-              syncWebsiteBadgesFromInventory();
+              await syncWebsiteBadgesFromInventory();
             }
           } catch (err) {
             console.error('DB Sync Error:', err);
