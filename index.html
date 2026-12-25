@@ -554,6 +554,14 @@
                     <label>Full Delivery Address</label>
                     <textarea id="clientAddress" name="clientAddress" required placeholder="Governorate, City, Street name, Building..."></textarea>
                 </div>
+                <div class="form-group">
+                    <label>Promo Code (Optional)</label>
+                    <div style="display:flex; gap:8px;">
+                        <input type="text" id="promoInput" placeholder="Enter code..." style="flex:1; text-transform:uppercase;" />
+                        <button type="button" id="applyPromoBtn" onclick="applyPromoCode()" style="padding:0 14px; border-radius:6px; border:1px solid #444; background:#fff; color:#000; font-weight:700; cursor:pointer;">Apply</button>
+                    </div>
+                    <small id="promoMsg" style="display:block; margin-top:4px; font-size:12px;"></small>
+                </div>
                 <div class="form-actions">
                     <input type="hidden" id="orderedProductsDetails" name="productsDetails">
                     <button type="submit" class="submit-order-btn">Submit Order</button>
@@ -580,6 +588,34 @@
 
       window.ANGER_INVENTORY = {};
       window.CURRENT_OPEN_PID = null;
+      window.APPLIED_PROMO = null;
+
+      window.applyPromoCode = async function() {
+        const input = document.getElementById('promoInput');
+        const msg = document.getElementById('promoMsg');
+        const code = (input?.value || '').trim().toUpperCase();
+        if (!code) { window.APPLIED_PROMO = null; if (msg) msg.textContent = ''; return; }
+        const { data, error } = await STORE_DB
+          .from('promo_codes')
+          .select('*')
+          .eq('code', code)
+          .eq('is_active', true)
+          .maybeSingle();
+        if (error || !data) {
+          window.APPLIED_PROMO = null;
+          if (msg) { msg.style.color = '#ff6b6b'; msg.textContent = 'Invalid or expired code'; }
+          return;
+        }
+        window.APPLIED_PROMO = data;
+        const label = data.discount_type === 'percent' ? `${data.discount_value}%` : `${data.discount_value} EGP`;
+        if (msg) { msg.style.color = '#4ade80'; msg.textContent = `Applied: -${label} discount!`; }
+        const cartTotalText = document.getElementById('cartTotal')?.innerText || '';
+        const m = cartTotalText.match(/\d+(?:\.\d+)?/);
+        const base = m ? parseFloat(m[0]) : 0;
+        const discAmt = data.discount_type === 'percent' ? Math.round((base * Number(data.discount_value)) / 100) : Number(data.discount_value);
+        const disp = document.getElementById('finalTotalDisplay');
+        if (disp && base > 0) disp.value = `${Math.max(0, base - discAmt)} EGP`;
+      };
 
       // قفل المقاسات اللي كميتها 0 جوا نافذة المنتج
       function applySizeLocksForProduct(pid) {
@@ -860,14 +896,25 @@
               ? parseFloat(cartMatch[0])
               : (firstMatch ? parseFloat(firstMatch[0]) : 0);
 
+            let finalWebsitePrice = websitePrice;
+            let promoNote = '';
+            if (window.APPLIED_PROMO) {
+              const p = window.APPLIED_PROMO;
+              const discAmt = p.discount_type === 'percent'
+                ? Math.round((websitePrice * Number(p.discount_value)) / 100)
+                : Number(p.discount_value);
+              finalWebsitePrice = Math.max(0, websitePrice - discAmt);
+              promoNote = `\nPromo Code: ${p.code} (-${discAmt} EGP)`;
+            }
+
             const finalDisplayEl = document.getElementById('finalTotalDisplay');
             if (finalDisplayEl) {
-              finalDisplayEl.value = `${websitePrice} EGP`;
+              finalDisplayEl.value = `${finalWebsitePrice} EGP`;
             }
 
             const hiddenDetails = document.getElementById('orderedProductsDetails')?.value?.trim();
             const cartText = document.getElementById('cartItems')?.innerText?.trim();
-            const itemsDetails = hiddenDetails || cartText || 'راجع تفاصيل السلة';
+            const itemsDetails = (hiddenDetails || cartText || 'راجع تفاصيل السلة') + promoNote;
 
             const { error } = await STORE_DB.from('orders').insert([{
               customer_name: customerName,
@@ -877,7 +924,7 @@
               items_details: itemsDetails,
               original_cost: 0,
               website_price: websitePrice,
-              final_price: websitePrice
+              final_price: finalWebsitePrice
             }]);
 
             if (error) {
