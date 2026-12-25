@@ -615,7 +615,11 @@
             const inv = window.ANGER_INVENTORY[pid];
             if (!inv) return;
             // ✅ إخفاء المنتج تماماً من الويب سايت لو is_visible = false
-            card.style.display = (inv.is_visible === false) ? 'none' : '';
+            if (inv.is_visible === false) {
+              card.style.setProperty('display', 'none', 'important');
+            } else {
+              card.style.removeProperty('display');
+            }
             const totalStock = (inv.size_m || 0) + (inv.size_l || 0) + (inv.size_xl || 0) + (inv.size_xxl || 0);
             card.classList.remove('Restock-ing', 'sold-out');
             card.querySelectorAll('.Restock-ing-badge, .sold-out-badge').forEach(b => b.remove());
