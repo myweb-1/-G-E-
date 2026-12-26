@@ -931,12 +931,12 @@
       };
       window.angerCloseAuthModal = function() {
         const ov = document.getElementById('angerAuthModalOverlay');
-        if (ov) ov.style.display = 'none';
+        if (ov) ov.style.setProperty('display', 'none', 'important');
         sessionStorage.setItem('anger_auth_dismissed', '1');
       };
       window.angerOpenAuthModal = function() {
         const ov = document.getElementById('angerAuthModalOverlay');
-        if (ov) ov.style.display = 'flex';
+        if (ov) ov.style.setProperty('display', 'flex', 'important');
       };
       window.angerHandleEmailAuth = async function(e) {
         e.preventDefault();
@@ -980,7 +980,7 @@
           const name = user.user_metadata?.full_name || user.email?.split('@')[0] || 'Member';
           if (chip) chip.style.display = 'flex';
           if (chipTxt) chipTxt.textContent = `✅ ${name} — 5% OFF`;
-          if (ov) ov.style.display = 'none';
+          if (ov) ov.style.setProperty('display', 'none', 'important');
           STORE_DB.from('customers').upsert({
             id: user.id,
             email: user.email || '',
@@ -988,8 +988,11 @@
           }, { onConflict: 'id' }).then(() => {});
         } else {
           if (chip) chip.style.display = 'none';
-          if (ov && !sessionStorage.getItem('anger_auth_dismissed')) {
-            setTimeout(() => { if (!window.angerCurrentUser) ov.style.display = 'flex'; }, 500);
+          const targetOv = document.getElementById('angerAuthModalOverlay');
+          if (targetOv && !sessionStorage.getItem('anger_auth_dismissed')) {
+            setTimeout(() => {
+              if (!window.angerCurrentUser) targetOv.style.setProperty('display', 'flex', 'important');
+            }, 400);
           }
         }
       }
@@ -1002,7 +1005,11 @@
       window.angerSignOut = async function() {
         await STORE_DB.auth.signOut();
       };
-      angerInitAuth();
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', () => angerInitAuth());
+      } else {
+        angerInitAuth();
+      }
     </script>
     
     <!-- ANGER WELCOME AUTH MODAL (SUBTLE SHAKE + GOOGLE + EMAIL/PASSWORD) -->
