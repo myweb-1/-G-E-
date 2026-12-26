@@ -907,26 +907,90 @@
           STORE_DB.auth.onAuthStateChange((_ev, s) => angerUpdateAuthUI(s?.user || null));
         } catch (e) {}
       }
+      
+      window.angerAuthMode = 'signin';
+      window.angerSwitchAuthTab = function(mode) {
+        window.angerAuthMode = mode;
+        const btnIn = document.getElementById('authTabSignIn');
+        const btnUp = document.getElementById('authTabSignUp');
+        const nameEl = document.getElementById('authFullName');
+        const subBtn = document.getElementById('authSubmitBtn');
+        const msg = document.getElementById('angerAuthMsg');
+        if (msg) msg.textContent = '';
+        if (mode === 'signup') {
+          btnIn?.classList.remove('active');
+          btnUp?.classList.add('active');
+          if (nameEl) nameEl.style.display = 'block';
+          if (subBtn) subBtn.textContent = 'Create Account & Get 5% OFF';
+        } else {
+          btnUp?.classList.remove('active');
+          btnIn?.classList.add('active');
+          if (nameEl) nameEl.style.display = 'none';
+          if (subBtn) subBtn.textContent = 'Sign In';
+        }
+      };
+      window.angerCloseAuthModal = function() {
+        const ov = document.getElementById('angerAuthModalOverlay');
+        if (ov) ov.style.display = 'none';
+        sessionStorage.setItem('anger_auth_dismissed', '1');
+      };
+      window.angerOpenAuthModal = function() {
+        const ov = document.getElementById('angerAuthModalOverlay');
+        if (ov) ov.style.display = 'flex';
+      };
+      window.angerHandleEmailAuth = async function(e) {
+        e.preventDefault();
+        const email = document.getElementById('authEmail')?.value.trim();
+        const password = document.getElementById('authPassword')?.value;
+        const fullName = document.getElementById('authFullName')?.value.trim() || '';
+        const msg = document.getElementById('angerAuthMsg');
+        const btn = document.getElementById('authSubmitBtn');
+        if (btn) btn.disabled = true;
+        if (msg) { msg.style.color = '#aaa'; msg.textContent = 'Please wait...'; }
+        try {
+          if (window.angerAuthMode === 'signup') {
+            const { data, error } = await STORE_DB.auth.signUp({
+              email,
+              password,
+              options: { data: { full_name: fullName } }
+            });
+            if (error) throw error;
+            if (msg) { msg.style.color = '#4ade80'; msg.textContent = 'Account created! You now get 5% OFF.'; }
+            if (data?.user) {
+              setTimeout(() => angerCloseAuthModal(), 800);
+            }
+          } else {
+            const { data, error } = await STORE_DB.auth.signInWithPassword({ email, password });
+            if (error) throw error;
+            if (msg) { msg.style.color = '#4ade80'; msg.textContent = 'Signed in! 5% OFF is active.'; }
+            setTimeout(() => angerCloseAuthModal(), 600);
+          }
+        } catch (err) {
+          if (msg) { msg.style.color = '#f87171'; msg.textContent = err.message || 'Authentication failed'; }
+        } finally {
+          if (btn) btn.disabled = false;
+        }
+      };
       function angerUpdateAuthUI(user) {
         window.angerCurrentUser = user;
-        const txt = document.getElementById('angerAuthText');
-        const btnIn = document.getElementById('angerGoogleBtn');
-        const btnOut = document.getElementById('angerLogoutBtn');
-        if (!txt) return;
+        const chip = document.getElementById('angerAuthChip');
+        const chipTxt = document.getElementById('angerAuthChipText');
+        const ov = document.getElementById('angerAuthModalOverlay');
         if (user) {
           const name = user.user_metadata?.full_name || user.email?.split('@')[0] || 'Member';
-          txt.textContent = `✅ ${name} — 5% OFF Active`;
-          if (btnIn) btnIn.style.display = 'none';
-          if (btnOut) btnOut.style.display = 'inline-block';
+          if (chip) chip.style.display = 'flex';
+          if (chipTxt) chipTxt.textContent = `✅ ${name} — 5% OFF`;
+          if (ov) ov.style.display = 'none';
           STORE_DB.from('customers').upsert({
             id: user.id,
             email: user.email || '',
             full_name: name
           }, { onConflict: 'id' }).then(() => {});
         } else {
-          txt.textContent = '🎁 Sign in with Google for 5% OFF';
-          if (btnIn) btnIn.style.display = 'inline-block';
-          if (btnOut) btnOut.style.display = 'none';
+          if (chip) chip.style.display = 'none';
+          if (ov && !sessionStorage.getItem('anger_auth_dismissed')) {
+            setTimeout(() => { if (!window.angerCurrentUser) ov.style.display = 'flex'; }, 500);
+          }
         }
       }
       window.angerSignInGoogle = async function() {
@@ -940,11 +1004,96 @@
       };
       angerInitAuth();
     </script>
-    <!-- ANGER GOOGLE SIGN-IN (5% AUTO DISCOUNT) -->
-    <div id="angerAuthBar" style="position:fixed; bottom:16px; left:16px; z-index:9990; display:flex; align-items:center; gap:8px; background:rgba(15,15,18,0.92); color:#fff; border:1px solid rgba(255,255,255,0.18); border-radius:999px; padding:8px 14px; font-family:inherit; font-size:12px; backdrop-filter:blur(10px); box-shadow:0 8px 24px rgba(0,0,0,0.4);">
-      <span id="angerAuthText">🎁 Sign in with Google for 5% OFF</span>
-      <button id="angerGoogleBtn" type="button" onclick="angerSignInGoogle()" style="background:#fff; color:#111; border:none; border-radius:999px; padding:5px 11px; font-size:11px; font-weight:700; cursor:pointer;">Sign in</button>
-      <button id="angerLogoutBtn" type="button" onclick="angerSignOut()" style="display:none; background:transparent; color:#f87171; border:1px solid rgba(248,113,113,0.4); border-radius:999px; padding:4px 9px; font-size:11px; cursor:pointer;">Logout</button>
+    
+    <!-- ANGER WELCOME AUTH MODAL (SUBTLE SHAKE + GOOGLE + EMAIL/PASSWORD) -->
+    <style>
+      @keyframes angerGentleShake {
+        0%, 100% { transform: translateY(0) rotate(0deg); }
+        15% { transform: translateY(-2px) rotate(-0.6deg); }
+        30% { transform: translateY(1px) rotate(0.6deg); }
+        45% { transform: translateY(-1px) rotate(-0.35deg); }
+        60% { transform: translateY(0) rotate(0.35deg); }
+        75% { transform: translateY(0) rotate(0deg); }
+      }
+      #angerAuthModalOverlay {
+        position: fixed; inset: 0; z-index: 10000;
+        background: rgba(0, 0, 0, 0.78); backdrop-filter: blur(8px);
+        display: none; align-items: center; justify-content: center; padding: 16px;
+      }
+      #angerAuthModalBox {
+        width: 100%; max-width: 390px;
+        background: #0d0d10; color: #fff;
+        border: 1px solid rgba(255,255,255,0.16);
+        border-radius: 20px; padding: 26px 22px;
+        box-shadow: 0 24px 60px rgba(0,0,0,0.65);
+        position: relative;
+        font-family: 'Cairo', sans-serif;
+        animation: angerGentleShake 2.6s ease-in-out infinite;
+      }
+      #angerAuthModalBox:focus-within {
+        animation: none;
+      }
+      .anger-auth-tabs {
+        display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+        background: rgba(255,255,255,0.06); padding: 4px; border-radius: 10px; margin-bottom: 14px;
+      }
+      .anger-auth-tab {
+        border: none; border-radius: 8px; padding: 8px; font-size: 13px; font-weight: 700;
+        cursor: pointer; background: transparent; color: #aaa; transition: 0.2s;
+      }
+      .anger-auth-tab.active { background: #fff; color: #000; }
+      .anger-auth-input {
+        width: 100%; box-sizing: border-box;
+        background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.16);
+        color: #fff; border-radius: 10px; padding: 11px 12px; font-size: 13px;
+        margin-bottom: 10px; outline: none;
+      }
+      .anger-auth-input:focus { border-color: #fff; }
+      .anger-auth-btn-main {
+        width: 100%; padding: 11px; border: none; border-radius: 10px;
+        background: #fff; color: #000; font-size: 14px; font-weight: 800; cursor: pointer;
+      }
+      .anger-auth-btn-google {
+        width: 100%; padding: 10px; border: 1px solid rgba(255,255,255,0.22); border-radius: 10px;
+        background: rgba(255,255,255,0.08); color: #fff; font-size: 13px; font-weight: 700;
+        cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px;
+      }
+    </style>
+    <div id="angerAuthModalOverlay">
+      <div id="angerAuthModalBox">
+        <button type="button" onclick="angerCloseAuthModal()" style="position:absolute; top:14px; right:14px; background:rgba(255,255,255,0.08); border:none; color:#fff; width:30px; height:30px; border-radius:50%; cursor:pointer; font-size:14px;">✕</button>
+        <div style="text-align:center; margin-bottom:16px;">
+          <div style="font-size:20px; font-weight:900; letter-spacing:4px;">Λ И G E Я</div>
+          <div style="font-size:13px; color:#4ade80; font-weight:700; margin-top:4px;">🎁 Sign in &amp; get 5% OFF all products</div>
+        </div>
+        <button type="button" class="anger-auth-btn-google" onclick="angerSignInGoogle()">
+          <i class="fa-brands fa-google"></i> Continue with Google
+        </button>
+        <div style="display:flex; align-items:center; gap:10px; margin:14px 0; color:#666; font-size:11px;">
+          <div style="flex:1; height:1px; background:rgba(255,255,255,0.12);"></div>
+          <span>OR EMAIL</span>
+          <div style="flex:1; height:1px; background:rgba(255,255,255,0.12);"></div>
+        </div>
+        <div class="anger-auth-tabs">
+          <button type="button" class="anger-auth-tab active" id="authTabSignIn" onclick="angerSwitchAuthTab('signin')">Sign In</button>
+          <button type="button" class="anger-auth-tab" id="authTabSignUp" onclick="angerSwitchAuthTab('signup')">Create Account</button>
+        </div>
+        <form id="angerEmailAuthForm" onsubmit="angerHandleEmailAuth(event)">
+          <input type="text" id="authFullName" class="anger-auth-input" placeholder="Full Name" style="display:none;" />
+          <input type="email" id="authEmail" class="anger-auth-input" placeholder="Email Address" required />
+          <input type="password" id="authPassword" class="anger-auth-input" placeholder="Password (min 6 chars)" minlength="6" required />
+          <button type="submit" class="anger-auth-btn-main" id="authSubmitBtn">Sign In</button>
+        </form>
+        <div id="angerAuthMsg" style="margin-top:10px; font-size:12px; text-align:center; min-height:16px;"></div>
+        <button type="button" onclick="angerCloseAuthModal()" style="width:100%; margin-top:10px; background:none; border:none; color:#888; font-size:12px; cursor:pointer; text-decoration:underline;">
+          Continue as Guest
+        </button>
+      </div>
+    </div>
+    <!-- Small status badge when signed in (or button to reopen modal) -->
+    <div id="angerAuthChip" style="position:fixed; bottom:16px; left:16px; z-index:9990; display:none; align-items:center; gap:8px; background:rgba(15,15,18,0.92); color:#fff; border:1px solid rgba(255,255,255,0.18); border-radius:999px; padding:7px 13px; font-family:inherit; font-size:12px; backdrop-filter:blur(10px);">
+      <span id="angerAuthChipText">✅ 5% OFF Active</span>
+      <button id="angerLogoutBtn" type="button" onclick="angerSignOut()" style="background:transparent; color:#f87171; border:1px solid rgba(248,113,113,0.4); border-radius:999px; padding:3px 8px; font-size:11px; cursor:pointer;">Logout</button>
     </div>
 </body>
 </html>
