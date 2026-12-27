@@ -830,18 +830,19 @@
               finalWebsitePrice = Math.max(0, websitePrice - discAmt);
               promoNote = `\nPromo Code: ${p.code} (-${discAmt} EGP)`;
               try {
-                STORE_DB.from('promo_code_uses').insert({
+                const { error: puErr } = await STORE_DB.from('promo_code_uses').insert({
                   promo_code: p.code,
-                  customer_name: typeof custName !== 'undefined' ? custName : (window.angerCurrentUser?.user_metadata?.full_name || ''),
-                  customer_phone: typeof custPhone !== 'undefined' ? custPhone : '',
+                  customer_name: customerName || (window.angerCurrentUser?.user_metadata?.full_name || 'Guest'),
+                  customer_phone: phone1 || '',
                   customer_email: window.angerCurrentUser?.email || '',
                   discount_amount: discAmt
-                }).then(() => {});
-              } catch (e) {}
+                });
+                if (puErr) console.error('Promo usage insert error:', puErr);
+              } catch (e) { console.error('Promo usage err:', e); }
             }
             if (window.angerCurrentUser) {
-              const memberDisc = Math.round(discountedPrice * 0.05);
-              discountedPrice = Math.max(0, discountedPrice - memberDisc);
+              const memberDisc = Math.round(finalWebsitePrice * 0.05);
+              finalWebsitePrice = Math.max(0, finalWebsitePrice - memberDisc);
               promoNote += `\nGoogle Member 5% OFF (-${memberDisc} EGP)`;
             }
             const finalDisplayEl = document.getElementById('finalTotalDisplay');
